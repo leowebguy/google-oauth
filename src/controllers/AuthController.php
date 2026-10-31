@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A minimal Craft plugin to provide Google OAuth login
  *
@@ -23,52 +24,78 @@ use yii\web\Response;
 
 class AuthController extends Controller
 {
+    /**
+     * @var bool
+     */
     public $enableCsrfValidation = false;
 
+    /**
+     * @var int|bool|array<int, string>
+     */
     protected int|bool|array $allowAnonymous = [
         'google-url',
         'google-auth',
     ];
 
     /**
+     * @throws Exception
      * @return Response
      */
     public function actionGoogleUrl(): Response
     {
-        $params = Craft::$app->request->getQueryParams();
-        $uri = StringHelper::trimRight(StringHelper::trim($params['uri']), '/');
-        Craft::$app->cache->set('google-oauth-uri', $uri ?? '');
+        /** @var \craft\web\Request $request */
+        $request = Craft::$app->getRequest();
+        $rawUri = $request->getQueryParam('uri');
+        $uri = is_string($rawUri) ? StringHelper::trimRight(StringHelper::trim($rawUri), '/') : '';
 
+        $cache = Craft::$app->getCache();
+        if ($cache !== null) {
+            $cache->set('google-oauth-uri', $uri);
+        }
+
+        /** @var \craft\web\Response $response */
         $response = Craft::$app->getResponse();
-        $response->headers->set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+        $response->getHeaders()->set('Access-Control-Allow-Methods', 'GET, OPTIONS');
 
-        $url = Plugin::getInstance()->oauthService->url();
+        $plugin = Plugin::getInstance();
+        if ($plugin === null) {
+            throw new Exception('Google OAuth plugin instance not found.');
+        }
+
+        $url = $plugin->oauthService->url();
 
         return $this->asJson([
-            'url' => $url
+            'url' => $url,
         ]);
     }
 
     /**
-     * @return void
      * @throws Exception
      * @throws ExitException
      * @throws GoogleException
      * @throws InvalidRouteException
+     * @return Response
      */
-    public function actionGoogleAuth(): void
+    public function actionGoogleAuth(): Response
     {
-        $params = Craft::$app->request->getQueryParams();
+        /** @var \craft\web\Request $request */
+        $request = Craft::$app->getRequest();
+        $code = $request->getQueryParam('code');
 
-        if (!$params['code']) {
+        if (empty($code) || !is_string($code)) {
             Craft::error('Missing OAuth Code', __METHOD__);
-            Craft::$app->getResponse()->redirect(UrlHelper::cpUrl('login?error=Missing OAuth Code'));
-            Craft::$app->end();
+            return $this->redirect(UrlHelper::cpUrl('login?error=Missing OAuth Code'));
         }
 
-        $uri = Craft::$app->cache->get('google-oauth-uri');
-        Craft::$app->cache->delete('google-oauth-uri');
+        $cache = Craft::$app->getCache();
+        $uri = $cache !== null ? $cache->get('google-oauth-uri') : null;
+        $cache?->delete('google-oauth-uri');
 
-        Plugin::getInstance()->oauthService->auth($params['code'], $uri);
+        $plugin = Plugin::getInstance();
+        if ($plugin === null) {
+            throw new Exception('Google OAuth plugin instance not found.');
+        }
+
+        return $plugin->oauthService->auth($code, is_string($uri) && $uri !== '' ? $uri : null);
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A minimal Craft plugin to provide Google OAuth login
  *
@@ -26,6 +27,11 @@ use Twig\Error\SyntaxError;
 use yii\base\Event;
 use yii\base\Exception as BaseException;
 
+/**
+ * @property-read AuthService $oauthService
+ * @method static Plugin|null getInstance()
+ * @method AuthModel getSettings()
+ */
 class Plugin extends BasePlugin
 {
     public bool $hasCpSection = false;
@@ -41,13 +47,13 @@ class Plugin extends BasePlugin
         }
 
         $this->setComponents([
-            'oauthService' => AuthService::class
+            'oauthService' => AuthService::class,
         ]);
 
         Event::on(
             UrlManager::class,
             UrlManager::EVENT_REGISTER_SITE_URL_RULES,
-            function (RegisterUrlRulesEvent $e) {
+            static function (RegisterUrlRulesEvent $e): void {
                 $e->rules['oauth/g/url'] = 'google-oauth/auth/google-url';
                 $e->rules['oauth/g/auth'] = 'google-oauth/auth/google-auth';
             }
@@ -56,7 +62,7 @@ class Plugin extends BasePlugin
         Event::on(
             View::class,
             View::EVENT_BEFORE_RENDER_TEMPLATE,
-            function () {
+            static function (): void {
                 $view = Craft::$app->getView();
                 $view->registerAssetBundle(Google::class);
                 $view->registerAssetBundle(Disable::class);
@@ -75,15 +81,15 @@ class Plugin extends BasePlugin
      */
     protected function createSettingsModel(): ?Model
     {
-        return new AuthModel;
+        return new AuthModel();
     }
 
     /**
-     * @return string|null
      * @throws LoaderError
      * @throws RuntimeError
      * @throws SyntaxError
      * @throws BaseException
+     * @return string|null
      */
     protected function settingsHtml(): ?string
     {

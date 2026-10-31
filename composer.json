@@ -2,7 +2,6 @@
   "name": "leowebguy/google-oauth",
   "description": "A minimal Craft plugin to provide Google OAuth login",
   "keywords": [
-    "craftcms",
     "google",
     "oauth",
     "auth",
@@ -10,26 +9,27 @@
     "login",
     "authentication"
   ],
-  "version": "2.0",
+  "version": "2.1.0",
   "type": "craft-plugin",
   "license": "proprietary",
   "authors": [
     {
-      "name": "Leo",
+      "name": "Leo Leoncio",
       "homepage": "https://github.com/leowebguy"
     }
   ],
   "minimum-stability": "dev",
   "prefer-stable": true,
   "require": {
-    "php": "^8.2",
-    "craftcms/cms": "^5.0",
+    "php": "^8.2 || ^8.3 || ^8.4 || ^8.5",
+    "craftcms/cms": "^5.0.0",
     "google/apiclient": "^2.19"
   },
   "require-dev": {
     "craftcms/ecs": "dev-main",
     "craftcms/phpstan": "dev-main",
-    "craftcms/rector": "dev-main"
+    "craftcms/rector": "dev-main",
+    "laravel/pint": "^1.14"
   },
   "autoload": {
     "psr-4": {
@@ -39,6 +39,9 @@
   "extra": {
     "name": "Google OAuth",
     "handle": "google-oauth",
+    "developer": "Leo Leoncio",
+    "developerUrl": "https://github.com/leowebguy",
+    "documentationUrl": "https://github.com/leowebguy/google-oauth/blob/main/README.md",
     "class": "leowebguy\\googleoauth\\Plugin"
   },
   "config": {
@@ -53,7 +56,10 @@
   "scripts": {
     "check-cs": "vendor/bin/ecs check src --ansi",
     "fix-cs": "vendor/bin/ecs check src --ansi --fix",
-    "phpstan": "vendor/bin/phpstan analyse src",
-    "rector": "vendor/bin/rector process src --config vendor/craftcms/rector/sets/craft-cms-40.php"
+    "phpstan": "vendor/bin/phpstan analyse",
+    "stan": "vendor/bin/phpstan analyse",
+    "rector": "vendor/bin/rector process src --config vendor/craftcms/rector/sets/craft-cms-50.php",
+    "pint": "vendor/bin/pint -v src",
+    "pint-test": "vendor/bin/pint --test -v src"
   }
 }

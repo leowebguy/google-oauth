@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A minimal Craft plugin to provide Google OAuth login
  *
@@ -18,83 +19,117 @@ use craft\helpers\UrlHelper;
 use Google\Client;
 use Google\Service\Exception as GoogleException;
 use Google\Service\Oauth2;
+use leowebguy\googleoauth\models\AuthModel;
+use leowebguy\googleoauth\Plugin;
 use yii\base\Exception;
 use yii\base\ExitException;
 use yii\base\InvalidRouteException;
+use yii\web\Response;
 
 class AuthService extends Component
 {
     /**
-     * @return string
      * @throws Exception
+     * @throws ExitException
+     * @return string
      */
     public function url(): string
     {
-        $client = self::googleClient();
+        $client = $this->googleClient();
         return $client->createAuthUrl();
     }
 
     /**
-     * @param $code
-     * @param $uri
-     * @return void
+     * @param string $code
+     * @param string|null $uri
      * @throws Exception
      * @throws ExitException
      * @throws GoogleException
      * @throws InvalidRouteException
+     * @return Response
      */
-    public function auth($code, $uri): void
+    public function auth(string $code, ?string $uri = null): Response
     {
-        $client = self::googleClient();
+        $client = $this->googleClient();
 
+        /** @var array<string, mixed> $token */
         $token = $client->fetchAccessTokenWithAuthCode($code);
         $client->setAccessToken($token);
 
         // Get user profile info
         $oauth = new Oauth2($client);
-        $user_info = $oauth->userinfo->get();
+        $userInfo = $oauth->userinfo->get();
 
         // Access user details
-        $email = $user_info->email;
+        $email = $userInfo->email;
+
+        if (empty($email)) {
+            Craft::error('Google OAuth userinfo returned empty email', __METHOD__);
+            /** @var \craft\web\Response $response */
+            $response = Craft::$app->getResponse();
+            return $response->redirect(UrlHelper::cpUrl('login?error=Unable to retrieve email from Google'));
+        }
 
         // Now log the user into your application session
         $user = Craft::$app->getUsers()->getUserByUsernameOrEmail($email);
 
         if (!$user) {
-            Craft::$app->getResponse()->redirect(UrlHelper::cpUrl('login?error=User does not have an account in this application'));
-            Craft::$app->end();
+            /** @var \craft\web\Response $response */
+            $response = Craft::$app->getResponse();
+            return $response->redirect(UrlHelper::cpUrl('login?error=User does not have an account in this application'));
         }
 
         if (!$user->can('accessCp')) {
-            Craft::$app->getResponse()->redirect(UrlHelper::cpUrl('login?error=User does not have privilege to access the Control Panel'));
-            Craft::$app->end();
+            /** @var \craft\web\Response $response */
+            $response = Craft::$app->getResponse();
+            return $response->redirect(UrlHelper::cpUrl('login?error=User does not have privilege to access the Control Panel'));
         }
 
+        if ($user->id === null) {
+            throw new Exception('User ID is null.');
+        }
 
-        Craft::$app->getUser()->loginByUserId($user->id);
-        Craft::$app->getResponse()->redirect(UrlHelper::cpUrl($uri ?? 'dashboard'));
-        Craft::$app->end();
+        /** @var \craft\web\User $userSession */
+        $userSession = Craft::$app->getUser();
+        $userSession->loginByUserId($user->id);
+
+        $targetUrl = !empty($uri) ? $uri : 'dashboard';
+        /** @var \craft\web\Response $response */
+        $response = Craft::$app->getResponse();
+        return $response->redirect(UrlHelper::cpUrl($targetUrl));
     }
 
     /**
-     * @return Client
      * @throws Exception
+     * @throws ExitException
+     * @return Client
      */
     private function googleClient(): Client
     {
-        $settings = Craft::$app->plugins->getPlugin('google-oauth')->getSettings();
+        $plugin = Plugin::getInstance();
+        if ($plugin === null) {
+            throw new Exception('Google OAuth plugin instance not found.');
+        }
 
-        if (!$settings['clientID'] || !$settings['clientSecret']) {
+        /** @var AuthModel $settings */
+        $settings = $plugin->getSettings();
+
+        $clientId = App::parseEnv($settings->clientID);
+        $clientSecret = App::parseEnv($settings->clientSecret);
+
+        if (!is_string($clientId) || $clientId === '' || !is_string($clientSecret) || $clientSecret === '') {
             Craft::error('Missing Client ID or Secret', __METHOD__);
-            Craft::$app->getResponse()->redirect(UrlHelper::cpUrl('login?error=Missing Client ID or Secret'));
+            /** @var \craft\web\Response $response */
+            $response = Craft::$app->getResponse();
+            $response->redirect(UrlHelper::cpUrl('login?error=Missing Client ID or Secret'));
             Craft::$app->end();
         }
 
         $client = new Client();
-        $client->setClientId(App::parseEnv($settings['clientID']));
-        $client->setClientSecret(App::parseEnv($settings['clientSecret']));
+        $client->setClientId($clientId);
+        $client->setClientSecret($clientSecret);
         $client->setRedirectUri(StringHelper::trimRight(UrlHelper::baseCpUrl(), '/') . '/oauth/g/auth');
-        $client->addScope("email");
+        $client->addScope('email');
 
         return $client;
     }

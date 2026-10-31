@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A minimal Craft plugin to provide Google OAuth login
  *
@@ -10,18 +11,26 @@
 
 namespace leowebguy\googleoauth\assets;
 
-use Craft;
 use craft\web\AssetBundle;
 use craft\web\assets\cp\CpAsset;
+use leowebguy\googleoauth\models\AuthModel;
+use leowebguy\googleoauth\Plugin;
 
 class Disable extends AssetBundle
 {
     public function init(): void
     {
-        $settings = Craft::$app->plugins->getPlugin('google-oauth')->getSettings();
-
-        if (!$settings['disableLogin'])
+        $plugin = Plugin::getInstance();
+        if ($plugin === null) {
+            parent::init();
             return;
+        }
+
+        /** @var AuthModel $settings */
+        $settings = $plugin->getSettings();
+        if (empty($settings->disableLogin)) {
+            return;
+        }
 
         $this->sourcePath = '@leowebguy/googleoauth/assets';
         $this->depends = [CpAsset::class];

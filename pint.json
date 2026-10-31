@@ -1,0 +1,7 @@
+{
+  "preset": "psr12",
+  "rules": {
+    "blank_line_after_opening_tag": true,
+    "phpdoc_order": true
+  }
+}
